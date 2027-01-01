@@ -1,0 +1,10 @@
+{
+  "name": "droid-mic",
+  "short_name": "droid-mic",
+  "description": "Local wireless microphone and Quick Dictate bridge for Ubuntu PipeWire",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117"
+}

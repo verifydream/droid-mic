@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1117">
+  <title>droid-mic</title>
+  <link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="connDot"></span>
+      <strong>droid-mic</strong>
+    </div>
+    <div class="meta">
+      <span id="connLabel" class="badge">Connecting</span>
+      <span id="rttLabel" class="rtt">-- ms</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="mic" role="tab" aria-selected="true">Mic</button>
+    <button class="tab" data-tab="dictate" role="tab" aria-selected="false">Dictate</button>
+  </nav>
+
+  <main>
+    <section id="tab-mic" class="panel active">
+      <div class="mode-switch" role="group" aria-label="Mic mode">
+        <button id="modeToggleBtn" class="chip active" type="button">Toggle</button>
+        <button id="modePttBtn" class="chip" type="button">Hold (PTT)</button>
+      </div>
+
+      <button id="micBtn" class="mic-btn" type="button" aria-pressed="false">
+        <span id="micBtnLabel">Tap to Talk</span>
+        <small id="micBtnSub">Muted</small>
+      </button>
+
+      <div class="vu-wrap" aria-label="Input level">
+        <div id="vuBar" class="vu-bar"></div>
+      </div>
+
+      <p id="micHint" class="hint">16 kHz mono PCM · Wake lock auto-on while live</p>
+      <p id="wakeLabel" class="status-line">Wake lock: off</p>
+    </section>
+
+    <section id="tab-dictate" class="panel">
+      <textarea id="dictateInput" rows="6" maxlength="65536" placeholder="Tap here and use Gboard voice typing..."></textarea>
+
+      <div class="actions">
+        <button id="speechBtn" class="btn secondary" type="button" hidden>Voice</button>
+        <button id="sendCopyBtn" class="btn primary" type="button">Send &amp; Copy</button>
+      </div>
+
+      <label id="pasteOption" class="checkbox-row" hidden>
+        <input id="autoPasteChk" type="checkbox">
+        <span>Auto-paste on desktop</span>
+      </label>
+
+      <div class="history-head">
+        <span>Recent snippets</span>
+        <button id="clearHistoryBtn" class="link-btn" type="button">Clear</button>
+      </div>
+      <ul id="historyList" class="history"></ul>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
