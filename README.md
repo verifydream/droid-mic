@@ -14,21 +14,51 @@ Lightweight, local-only Android-to-Ubuntu wireless microphone and Quick Dictate 
 - Clipboard tool: `wl-copy` (Wayland) or `xclip` / `xsel` (X11)
 - Optional (only if you enable `--allow-paste`): `ydotool` (Wayland) or `xdotool` (X11)
 
+Verify everything on a machine in one command:
+
+```bash
+make doctor
+```
+
 ## Quick Start
 
 ```bash
-make build
-./bin/droid-mic
-```
-
-To install onto your `PATH` (defaults to `~/.local/bin/droid-mic`):
-
-```bash
-make install
-droid-mic
+make help        # list all targets and override variables
+make doctor      # verify Go, PipeWire, audio/clipboard tools, and LAN IP
+make start       # build (if needed) and run foreground with QR code
 ```
 
 Scan the QR code printed in the terminal with your Android phone on the same Wi-Fi network.
+
+### Common Lifecycle Commands
+
+```bash
+make start-bg              # run in background (PID/log in ~/.cache/droid-mic/)
+make status                # show PID/CPU/RAM, PipeWire source/module, and TLS cert
+make logs                  # tail background logs
+make stop                  # graceful SIGTERM + verify 0 orphan PipeWire modules
+make restart               # stop then start foreground
+make start-paste           # shortcut for `make start ALLOW_PASTE=1`
+```
+
+Override defaults inline on any start target:
+
+```bash
+make start PORT=9443
+make start-bg BIND=192.168.1.50 ALLOW_PASTE=1 IDLE_TIMEOUT=15m
+make start NO_QR=1 SINK_NAME=phone_mic DESC=Phone_Mic
+```
+
+Available override variables: `PORT`, `BIND`, `ALLOW_PASTE`, `IDLE_TIMEOUT`, `SINK_NAME`, `DESC`, `NO_QR`, `ARGS`.
+
+### Install & Maintenance
+
+```bash
+make install               # build & install to ~/.local/bin/droid-mic
+make uninstall             # remove ~/.local/bin/droid-mic
+make reset-cert            # clear ~/.config/droid-mic/{cert,key}.pem (auto-regens)
+make clean-pipewire        # unload any orphan droid_mic PipeWire modules
+```
 
 ### First-Time TLS Warning in Chrome Android
 
@@ -38,7 +68,7 @@ On first visit in Chrome Android, tap **Advanced → Proceed** to accept the loc
 
 ### Multi-Device Setup (Laptop & Desktop PC)
 
-Copy or `make install` the single binary onto each Ubuntu machine. Each machine generates its own TLS certificate and ephemeral pairing token on startup—no config files or cloud relay required.
+Run `make install` (or copy the single binary) onto each Ubuntu machine. Each machine generates its own TLS certificate and ephemeral pairing token on startup—no config files or cloud relay required.
 
 ## Selecting `Droid_Wireless_Mic`
 
@@ -46,16 +76,16 @@ Once `droid-mic` is running:
 - Open Ubuntu **Settings → Sound → Input** and choose **Droid_Wireless_Mic**, or
 - Select **Droid_Wireless_Mic** inside your STT app, browser voice input, or Whisper recorder.
 
-No audio is routed to your speakers, avoiding feedback loops. When you press `Ctrl+C`, `droid-mic` stops `pw-cat` and unloads the PipeWire module cleanly with zero orphans.
+No audio is routed to your speakers, avoiding feedback loops. When you stop with `Ctrl+C` or `make stop`, `droid-mic` stops `pw-cat` and unloads the PipeWire module cleanly with zero orphans.
 
 ## Quick Dictate & `--allow-paste` Safety
 
 Switch to the **Dictate** tab in the phone PWA to type or dictate with Android Gboard Voice Typing and tap **Send & Copy**. Text is validated (UTF-8, max 64 KiB) and copied straight to your Ubuntu clipboard.
 
-Auto-paste is **disabled by default** (`--allow-paste=false`). Enable it explicitly only when you want `droid-mic` to simulate `Ctrl+V` after copying:
+Auto-paste is **disabled by default** (`ALLOW_PASTE=0` / `--allow-paste=false`). Enable it explicitly only when you want `droid-mic` to simulate `Ctrl+V` after copying:
 
 ```bash
-droid-mic --allow-paste
+make start-paste
 ```
 
 ## CLI Flags
@@ -70,10 +100,12 @@ droid-mic --allow-paste
 | `--idle-timeout` | `10m` | Mute and disconnect inactive client |
 | `--no-qr` | `false` | Disable ASCII QR code in terminal |
 
-## Development
+## Development & Quality
 
 ```bash
-make vet
-make test
-make build
+make check                 # vet + race tests + CGO_ENABLED=0 build + portability grep
+make smoke                 # live PipeWire end-to-end smoke test
+make test-v                # verbose race tests
+make fmt                   # gofmt -w .
+make clean                 # remove bin/
 ```
