@@ -264,6 +264,9 @@
       document.querySelectorAll('.panel').forEach((p) => {
         p.classList.toggle('active', p.id === `tab-${name}`);
       });
+      if (name === 'dictate' && !micActive) {
+        teardownAudio();
+      }
     });
   });
 
@@ -306,6 +309,10 @@
 
   // Quick Dictate
   sendCopyBtn.addEventListener('click', () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      toast('Not connected');
+      return;
+    }
     const text = dictateInput.value.trim();
     if (!text) {
       toast('Enter or dictate text first');
@@ -328,26 +335,53 @@
     speechBtn.hidden = false;
     let listening = false;
     recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || 'id-ID';
     recognition.continuous = false;
     recognition.interimResults = false;
+    const resetVoiceBtn = () => {
+      listening = false;
+      speechBtn.classList.remove('listening');
+      speechBtn.textContent = 'Voice';
+    };
     recognition.onresult = (e) => {
       const t = Array.from(e.results).map((r) => r[0].transcript).join(' ').trim();
       if (t) dictateInput.value = (dictateInput.value + ' ' + t).trim();
     };
+    recognition.onerror = (e) => {
+      resetVoiceBtn();
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        toast('Browser blocked Voice — use Gboard mic');
+        dictateInput.focus();
+      } else if (e.error === 'no-speech') {
+        toast('No speech heard — try again or use Gboard mic');
+      } else if (e.error === 'network') {
+        toast('Speech service unavailable — use Gboard mic');
+        dictateInput.focus();
+      } else {
+        toast(`Voice failed (${e.error}) — use Gboard mic`);
+        dictateInput.focus();
+      }
+    };
     recognition.onend = () => {
-      listening = false;
-      speechBtn.classList.remove('listening');
-      speechBtn.textContent = 'Voice';
+      resetVoiceBtn();
     };
     speechBtn.addEventListener('click', () => {
       if (listening) {
         recognition.stop();
         return;
       }
+      if (micActive) stopMic();
+      teardownAudio();
       listening = true;
       speechBtn.classList.add('listening');
       speechBtn.textContent = 'Listening...';
-      try { recognition.start(); } catch (_) { recognition.stop(); }
+      try {
+        recognition.start();
+      } catch (_) {
+        resetVoiceBtn();
+        toast('Voice unavailable — use Gboard mic');
+        dictateInput.focus();
+      }
     });
   }
 
