@@ -208,7 +208,7 @@ func TestPipeWireBridgeLifecyclePwCat(t *testing.T) {
 	}
 
 	wantPwCat := []string{
-		"--playback", "--rate=16000", "--channels=1", "--channel-map=mono",
+		"--playback", "--raw", "--rate=16000", "--channels=1", "--channel-map=mono",
 		"--format=s16", "--target=0", "--latency=40ms",
 		"-P", `{"node.name":"test_mic_feeder","node.autoconnect":false}`,
 		"-",
@@ -331,5 +331,65 @@ func TestPipeWireBridgeCleanupOnPwLinkError(t *testing.T) {
 	}
 	if !unloaded {
 		t.Fatalf("expected unload-module 77 on pw-link error, got calls=%v", runner.runCalls)
+	}
+}
+
+func TestPipeWireBridgePromoteDefaultSourceIfNeeded(t *testing.T) {
+	tests := []struct {
+		name        string
+		defaultSrc  string
+		wantPromote bool
+	}{
+		{"promotes when default is monitor", "alsa_output.pci-0000_00_1b.0.analog-stereo.monitor\n", true},
+		{"promotes when default is empty", "\n", true},
+		{"keeps existing physical mic", "alsa_input.usb-Blue_Microphones.analog-stereo\n", false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			proc := newFakeProcess()
+			runner := &fakeRunner{
+				bins: map[string]string{
+					"pw-cat":  "/usr/bin/pw-cat",
+					"pw-link": "/usr/bin/pw-link",
+				},
+				runFn: func(name string, args []string) ([]byte, error) {
+					if name == "pactl" && len(args) > 0 {
+						switch args[0] {
+						case "load-module":
+							return []byte("12\n"), nil
+						case "get-default-source":
+							return []byte(tc.defaultSrc), nil
+						}
+					}
+					if name == "pw-link" && len(args) == 1 && args[0] == "-o" {
+						return []byte("droid_mic_feeder:output_MONO\n"), nil
+					}
+					if name == "pw-link" && len(args) == 1 && args[0] == "-i" {
+						return []byte("droid_mic:input_MONO\n"), nil
+					}
+					return nil, nil
+				},
+				startFn: func(name string, args []string) (Process, error) {
+					return proc, nil
+				},
+			}
+
+			bridge := NewPipeWireBridge(Config{SinkName: "droid_mic", Runner: runner})
+			if err := bridge.Start(context.Background()); err != nil {
+				t.Fatalf("Start failed: %v", err)
+			}
+			t.Cleanup(func() { _ = bridge.Close() })
+
+			promoted := false
+			for _, call := range runner.runCalls {
+				if call.name == "pactl" && slices.Equal(call.args, []string{"set-default-source", "droid_mic"}) {
+					promoted = true
+				}
+			}
+			if promoted != tc.wantPromote {
+				t.Fatalf("promoted=%v, want %v (calls=%v)", promoted, tc.wantPromote, runner.runCalls)
+			}
+		})
 	}
 }

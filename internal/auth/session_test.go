@@ -36,7 +36,7 @@ func TestManagerPairingAndSessionValidation(t *testing.T) {
 		t.Fatalf("expected no cookie on failed pairing")
 	}
 
-	// Valid pairing token -> 302 to / with strict HttpOnly/Secure/SameSite=Strict cookie.
+	// Valid pairing token -> 302 to / with HttpOnly/Secure/SameSite=Lax cookie.
 	okReq := httptest.NewRequest(http.MethodGet, "https://192.168.1.5:8443/?t="+mgr.Token(), nil)
 	okRec := httptest.NewRecorder()
 	mgr.HandlePairing(okRec, okReq)
@@ -55,7 +55,7 @@ func TestManagerPairingAndSessionValidation(t *testing.T) {
 	if c.Name != SessionCookieName {
 		t.Fatalf("cookie name = %q, want %q", c.Name, SessionCookieName)
 	}
-	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode {
+	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("unexpected cookie flags: HttpOnly=%v Secure=%v SameSite=%v", c.HttpOnly, c.Secure, c.SameSite)
 	}
 	if c.Path != "/" {

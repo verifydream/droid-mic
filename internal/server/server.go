@@ -127,10 +127,17 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Has("t") {
+		if s.auth.VerifyToken(r.URL.Query().Get("t")) {
+			s.logger.Printf("paired client from %s", r.RemoteAddr)
+		} else {
+			s.logger.Printf("rejected invalid pairing token from %s", r.RemoteAddr)
+		}
 		s.auth.HandlePairing(w, r)
 		return
 	}
 	if !s.auth.ValidateRequest(r) {
+		_, cookieErr := r.Cookie(auth.SessionCookieName)
+		s.logger.Printf("unauthorized GET / from %s (has_cookie=%v)", r.RemoteAddr, cookieErr == nil)
 		http.Error(w, "unauthorized: scan the pairing QR code printed in the terminal", http.StatusUnauthorized)
 		return
 	}
@@ -159,10 +166,12 @@ func (s *Server) serveAsset(name, contentType string) http.HandlerFunc {
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.ValidateRequest(r) {
+		s.logger.Printf("unauthorized /ws from %s", r.RemoteAddr)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	if !auth.ValidateOrigin(r) {
+		s.logger.Printf("forbidden origin /ws from %s (origin=%q host=%q)", r.RemoteAddr, r.Header.Get("Origin"), r.Host)
 		http.Error(w, "forbidden origin", http.StatusForbidden)
 		return
 	}
@@ -185,7 +194,11 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		s.logger.Printf("websocket accept error: %v", err)
 		return
 	}
-	defer conn.CloseNow()
+	defer func() {
+		s.logger.Printf("client disconnected from %s", r.RemoteAddr)
+		conn.CloseNow()
+	}()
+	s.logger.Printf("client connected from %s", r.RemoteAddr)
 	conn.SetReadLimit(maxWSMessageBytes)
 
 	ctx, cancel := context.WithCancel(r.Context())

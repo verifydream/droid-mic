@@ -272,6 +272,8 @@ func (b *PipeWireBridge) Start(ctx context.Context) error {
 		}
 	}
 
+	b.promoteDefaultSourceIfNeeded(ctx)
+
 	pumpDone := make(chan struct{})
 	b.mu.Lock()
 	b.moduleID = modID
@@ -292,11 +294,13 @@ func (b *PipeWireBridge) selectStreamer() (string, []string, string, error) {
 		}
 		feederName := b.sinkName + "_feeder"
 		props := fmt.Sprintf(`{"node.name":%q,"node.autoconnect":false}`, feederName)
-		// PipeWire 1.0.5 pw-cat reads raw PCM from stdin when "-" is passed as the file argument.
+		// --raw is required so pw-cat reads raw PCM from stdin "-" instead of passing it to libsndfile
+		// (required on PipeWire 1.6+, compatible with 1.0.5+).
 		// --target=0 and node.autoconnect=false prevent WirePlumber from routing to default speakers;
 		// linkFeeder explicitly links feeder output_MONO -> virtual source input_MONO via pw-link.
 		return "pw-cat", []string{
 			"--playback",
+			"--raw",
 			"--rate=16000",
 			"--channels=1",
 			"--channel-map=mono",
@@ -456,4 +460,21 @@ func (b *PipeWireBridge) unloadModule(modID int) error {
 		return fmt.Errorf("pactl unload-module %d failed: %w: %s", modID, err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// promoteDefaultSourceIfNeeded selects the virtual mic as default source when no physical
+// microphone is active (i.e., default source is empty or points to a *.monitor stream).
+// Without this, GNOME Settings hides the Input section and shows "No Input Devices".
+func (b *PipeWireBridge) promoteDefaultSourceIfNeeded(ctx context.Context) {
+	out, err := b.runner.Run(ctx, "pactl", "get-default-source")
+	if err != nil {
+		return
+	}
+	current := strings.TrimSpace(string(out))
+	if current != "" && !strings.HasSuffix(current, ".monitor") {
+		return
+	}
+	if setOut, err := b.runner.Run(ctx, "pactl", "set-default-source", b.sinkName); err != nil {
+		b.logger.Printf("warning: failed to set default source to %q: %v: %s", b.sinkName, err, strings.TrimSpace(string(setOut)))
+	}
 }

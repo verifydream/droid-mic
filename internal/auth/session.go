@@ -81,7 +81,9 @@ func (m *Manager) HandlePairing(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   true,
-		SameSite: http.SameSiteStrictMode,
+		// SameSite=Lax allows top-level GET redirects from Android QR scanners while /ws
+		// enforces strict ValidateOrigin and cross-site POST/fetch/WS remain blocked.
+		SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, "/", http.StatusFound)
 }
