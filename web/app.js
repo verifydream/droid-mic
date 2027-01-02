@@ -17,6 +17,7 @@
   const speechBtn = $('speechBtn');
   const pasteOption = $('pasteOption');
   const autoPasteChk = $('autoPasteChk');
+  const autoPasteShiftChk = $('autoPasteShiftChk');
   const historyList = $('historyList');
   const clearHistoryBtn = $('clearHistoryBtn');
   const toastEl = $('toast');
@@ -193,7 +194,10 @@
       } else if (msg.type === 'status') {
         allowPaste = Boolean(msg.allow_paste);
         pasteOption.hidden = !allowPaste;
-        if (!allowPaste) autoPasteChk.checked = false;
+        if (!allowPaste) {
+          autoPasteChk.checked = false;
+          autoPasteShiftChk.checked = false;
+        }
         if (msg.mic_active === false && micActive) {
           micActive = false;
           updateMicUI();
@@ -307,6 +311,14 @@
   micBtn.addEventListener('pointerup', endPtt);
   micBtn.addEventListener('pointercancel', endPtt);
 
+  // Mutually exclusive auto-paste checkboxes
+  autoPasteChk.addEventListener('change', () => {
+    if (autoPasteChk.checked) autoPasteShiftChk.checked = false;
+  });
+  autoPasteShiftChk.addEventListener('change', () => {
+    if (autoPasteShiftChk.checked) autoPasteChk.checked = false;
+  });
+
   // Quick Dictate
   sendCopyBtn.addEventListener('click', () => {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -318,7 +330,9 @@
       toast('Enter or dictate text first');
       return;
     }
-    const mode = allowPaste && autoPasteChk.checked ? 'paste' : 'copy';
+    let mode = 'copy';
+    if (allowPaste && autoPasteShiftChk.checked) mode = 'paste_shift';
+    else if (allowPaste && autoPasteChk.checked) mode = 'paste';
     sendJSON({ type: 'dictate', text, mode });
     addHistory(text);
     dictateInput.value = '';

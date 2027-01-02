@@ -97,7 +97,7 @@ func (c *ClipboardBridge) Handle(ctx context.Context, text, mode string) (Result
 	if normalizedMode == "" {
 		normalizedMode = "copy"
 	}
-	if normalizedMode != "copy" && normalizedMode != "paste" {
+	if normalizedMode != "copy" && normalizedMode != "paste" && normalizedMode != "paste_shift" {
 		return Result{}, fmt.Errorf("unsupported dictate mode %q", mode)
 	}
 
@@ -117,7 +117,7 @@ func (c *ClipboardBridge) Handle(ctx context.Context, text, mode string) (Result
 		Message:       "copied to clipboard",
 	}
 
-	if normalizedMode != "paste" {
+	if normalizedMode != "paste" && normalizedMode != "paste_shift" {
 		return res, nil
 	}
 	if !c.allowPaste {
@@ -125,7 +125,8 @@ func (c *ClipboardBridge) Handle(ctx context.Context, text, mode string) (Result
 		return res, nil
 	}
 
-	pasteTool, pasteArgs, ok := c.selectPasteTool()
+	useShift := normalizedMode == "paste_shift"
+	pasteTool, pasteArgs, ok := c.selectPasteTool(useShift)
 	if !ok {
 		res.Message = "copied to clipboard (no ydotool/xdotool available for paste)"
 		return res, nil
@@ -136,8 +137,12 @@ func (c *ClipboardBridge) Handle(ctx context.Context, text, mode string) (Result
 	}
 
 	res.Pasted = true
-	res.EffectiveMode = "paste"
-	res.Message = "copied and pasted"
+	res.EffectiveMode = normalizedMode
+	if useShift {
+		res.Message = "copied and pasted (Ctrl+Shift+V)"
+	} else {
+		res.Message = "copied and pasted"
+	}
 	return res, nil
 }
 
@@ -156,13 +161,19 @@ func (c *ClipboardBridge) selectClipboardTool() (string, []string, error) {
 	return "", nil, errors.New("no clipboard tool found (install wl-copy, xclip, or xsel)")
 }
 
-func (c *ClipboardBridge) selectPasteTool() (string, []string, bool) {
+func (c *ClipboardBridge) selectPasteTool(useShift bool) (string, []string, bool) {
 	if c.runner.Getenv("WAYLAND_DISPLAY") != "" {
 		if _, err := c.runner.LookPath("ydotool"); err == nil {
+			if useShift {
+				return "ydotool", []string{"key", "29:1", "42:1", "47:1", "47:0", "42:0", "29:0"}, true
+			}
 			return "ydotool", []string{"key", "29:1", "47:1", "47:0", "29:0"}, true
 		}
 	}
 	if _, err := c.runner.LookPath("xdotool"); err == nil {
+		if useShift {
+			return "xdotool", []string{"key", "--clearmodifiers", "ctrl+shift+v"}, true
+		}
 		return "xdotool", []string{"key", "--clearmodifiers", "ctrl+v"}, true
 	}
 	return "", nil, false

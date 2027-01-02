@@ -146,3 +146,46 @@ func TestClipboardAllowPasteGuard(t *testing.T) {
 		t.Fatalf("unexpected x11 paste result: %+v cmd=%s", res, frX11.pasteCmd)
 	}
 }
+
+func TestClipboardPasteShiftMode(t *testing.T) {
+	// Default allowPaste=false must block paste_shift too.
+	frOff := &fakeRunner{
+		env:  map[string]string{"WAYLAND_DISPLAY": "wayland-0"},
+		bins: map[string]bool{"wl-copy": true, "ydotool": true, "xdotool": true},
+	}
+	res, err := NewClipboardBridge(false, frOff).Handle(context.Background(), "prompt", "paste_shift")
+	if err != nil {
+		t.Fatalf("Handle paste_shift-off: %v", err)
+	}
+	if !res.Copied || res.Pasted || res.EffectiveMode != "copy" || frOff.pasteCalled {
+		t.Fatalf("strict --allow-paste guard failed for paste_shift: res=%+v pasteCalled=%v", res, frOff.pasteCalled)
+	}
+
+	// allowPaste=true on Wayland executes ydotool with Ctrl+Shift+V keycodes.
+	frWayland := &fakeRunner{
+		env:  map[string]string{"WAYLAND_DISPLAY": "wayland-0"},
+		bins: map[string]bool{"wl-copy": true, "ydotool": true},
+	}
+	res, err = NewClipboardBridge(true, frWayland).Handle(context.Background(), "prompt", "paste_shift")
+	if err != nil {
+		t.Fatalf("Handle paste_shift wayland: %v", err)
+	}
+	wantWaylandArgs := []string{"key", "29:1", "42:1", "47:1", "47:0", "42:0", "29:0"}
+	if !res.Copied || !res.Pasted || res.EffectiveMode != "paste_shift" || frWayland.pasteCmd != "ydotool" || !slices.Equal(frWayland.pasteArgs, wantWaylandArgs) {
+		t.Fatalf("unexpected wayland paste_shift result: %+v cmd=%s args=%v", res, frWayland.pasteCmd, frWayland.pasteArgs)
+	}
+
+	// allowPaste=true on X11 executes xdotool with ctrl+shift+v.
+	frX11 := &fakeRunner{
+		env:  map[string]string{"DISPLAY": ":0"},
+		bins: map[string]bool{"xclip": true, "xdotool": true},
+	}
+	res, err = NewClipboardBridge(true, frX11).Handle(context.Background(), "prompt", "paste_shift")
+	if err != nil {
+		t.Fatalf("Handle paste_shift x11: %v", err)
+	}
+	wantX11Args := []string{"key", "--clearmodifiers", "ctrl+shift+v"}
+	if !res.Copied || !res.Pasted || res.EffectiveMode != "paste_shift" || frX11.pasteCmd != "xdotool" || !slices.Equal(frX11.pasteArgs, wantX11Args) {
+		t.Fatalf("unexpected x11 paste_shift result: %+v cmd=%s args=%v", res, frX11.pasteCmd, frX11.pasteArgs)
+	}
+}

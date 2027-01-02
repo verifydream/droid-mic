@@ -128,6 +128,7 @@ textarea {
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.secondary.listening { border-color: var(--live); color: #ff7b72; }
 
+.paste-options { display: flex; flex-direction: column; gap: 10px; }
 .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 
 .history-head {

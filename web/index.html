@@ -53,10 +53,16 @@
         <button id="sendCopyBtn" class="btn primary" type="button">Send &amp; Copy</button>
       </div>
 
-      <label id="pasteOption" class="checkbox-row" hidden>
-        <input id="autoPasteChk" type="checkbox">
-        <span>Auto-paste on desktop</span>
-      </label>
+      <div id="pasteOption" class="paste-options" hidden>
+        <label class="checkbox-row">
+          <input id="autoPasteChk" type="checkbox">
+          <span>Auto-paste (Ctrl+V)</span>
+        </label>
+        <label class="checkbox-row">
+          <input id="autoPasteShiftChk" type="checkbox">
+          <span>Auto-paste Terminal (Ctrl+Shift+V)</span>
+        </label>
+      </div>
 
       <div class="history-head">
         <span>Recent snippets</span>
